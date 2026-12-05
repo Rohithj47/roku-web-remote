@@ -143,6 +143,7 @@
 </div>
 
 <script>
+  const HOLD_DELAY_MS = 400; // hold this long before auto-repeat starts
   const REPEAT_MS = 150;
   const FLASH_MS = 500;
 
@@ -174,7 +175,7 @@
   document.querySelectorAll("button[data-repeat]").forEach(b => {
     let timer = null;
     const stop = () => {
-      if (timer) { clearInterval(timer); timer = null; }
+      if (timer) { clearTimeout(timer); clearInterval(timer); timer = null; }
       b.classList.remove("active");
     };
     b.addEventListener("contextmenu", e => e.preventDefault()); // no long-press menu on phones
@@ -182,7 +183,8 @@
       stop();
       b.classList.add("active");
       press(b);
-      timer = setInterval(() => press(b), REPEAT_MS);
+      // Delay first, so a normal tap (often >150ms) sends only one press
+      timer = setTimeout(() => { timer = setInterval(() => press(b), REPEAT_MS); }, HOLD_DELAY_MS);
     });
     ["pointerup", "pointerleave", "pointercancel"].forEach(ev =>
       b.addEventListener(ev, stop));
