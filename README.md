@@ -148,3 +148,7 @@ which means anyone on your local network can use the remote. That's no new
 exposure, since ECP itself is unauthenticated on the same network. To restrict it to
 your computer only, change `0.0.0.0` to `127.0.0.1` in `server.py`. Don't
 expose port 8080 to the internet.
+
+## License
+
+[MIT](LICENSE)
