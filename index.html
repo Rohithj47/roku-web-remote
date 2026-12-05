@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roku Remote</title>
+<style>
+  :root {
+    --bg: #111418;
+    --panel: #1c2229;
+    --btn: #2a3340;
+    --btn-hover: #334052;
+    --accent: #679fbb;
+    --good: #35c76b;
+    --bad: #e05b5b;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: #c9d4e2;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 8px;
+  }
+  .remote {
+    width: min(420px, 100%);
+    background: var(--panel);
+    border-radius: 24px;
+    padding: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.5);
+    border: 1px solid #303a4a;
+  }
+  h1 {
+    margin: 0 0 12px;
+    font-size: 18px;
+    letter-spacing: .05em;
+    color: var(--accent);
+    text-align: center;
+  }
+  .status {
+    font-size: 13px;
+    color: #7a8a9c;
+    text-align: center;
+    margin-bottom: 14px;
+    min-height: 1.2em;
+  }
+  .grid {
+    display: grid;
+    gap: 12px;
+  }
+  button {
+    appearance: none;
+    border: 0;
+    background: var(--btn);
+    color: #e8f0f8;
+    font: inherit;
+    font-size: 16px;
+    padding: 14px 6px;
+    border-radius: 12px;
+    cursor: pointer;
+    min-height: 56px;          /* touch-friendly */
+    transition: background .12s;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    user-select: none;
+  }
+  button:hover, button.active { background: var(--btn-hover); }
+  button.ok  { background: var(--good); }
+  button.bad { background: var(--bad);  }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .dpad {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: 1fr 1fr 1fr;
+    gap: 12px;
+    margin: 12px auto;
+    width: 240px;
+  }
+  .dpad button { font-size: 20px; }
+  .dpad .select { grid-column: 2 / 3; grid-row: 2 / 3; }
+  .dpad .up     { grid-column: 2 / 3; grid-row: 1 / 2; }
+  .dpad .left   { grid-column: 1 / 2; grid-row: 2 / 3; }
+  .dpad .right  { grid-column: 3 / 4; grid-row: 2 / 3; }
+  .dpad .down   { grid-column: 2 / 3; grid-row: 3 / 4; }
+  .hint {
+    font-size: 12px;
+    color: #6a7a8c;
+    margin-top: 14px;
+    text-align: center;
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+
+<div class="remote">
+  <h1>Roku Remote</h1>
+  <div class="status" id="status">Checking device…</div>
+
+  <div class="grid">
+    <div class="row">
+      <button data-action="keypress" data-key="PowerOn">Power&nbsp;On</button>
+      <button data-action="keypress" data-key="PowerOff">Power&nbsp;Off</button>
+    </div>
+    <button data-action="keypress" data-key="Home">Home</button>
+
+    <div class="row">
+      <button data-action="keypress" data-key="VolumeUp"   data-repeat>Volume&nbsp;Up</button>
+      <button data-action="keypress" data-key="VolumeDown" data-repeat>Volume&nbsp;Down</button>
+    </div>
+    <button data-action="keypress" data-key="VolumeMute">Mute</button>
+
+    <div class="dpad">
+      <button class="up"    data-action="keypress" data-key="Up"    data-repeat>&uarr;</button>
+      <button class="left"  data-action="keypress" data-key="Left"  data-repeat>&larr;</button>
+      <button class="select" data-action="keypress" data-key="Select">OK</button>
+      <button class="right" data-action="keypress" data-key="Right" data-repeat>&rarr;</button>
+      <button class="down"  data-action="keypress" data-key="Down"  data-repeat>&darr;</button>
+    </div>
+
+    <div class="row">
+      <button data-action="keypress" data-key="Back">Back</button>
+      <button data-action="keypress" data-key="Play">Play&nbsp;/&nbsp;Pause</button>
+    </div>
+
+    <div class="row">
+      <button data-action="launch" data-app="837">YouTube</button>
+      <button data-action="launch" data-app="12">Netflix</button>
+    </div>
+    <button data-action="launch" data-app="13">Prime&nbsp;Video</button>
+  </div>
+
+  <div class="hint">
+    Keyboard: arrows&nbsp;=&nbsp;D-pad, Enter&nbsp;=&nbsp;Select, Backspace&nbsp;=&nbsp;Back,
+    H&nbsp;=&nbsp;Home, +/&minus;&nbsp;=&nbsp;volume, M&nbsp;=&nbsp;Mute, Y/N/P&nbsp;=&nbsp;YouTube/Netflix/Prime
+  </div>
+</div>
+
+<script>
+  const REPEAT_MS = 150;
+  const FLASH_MS = 500;
+
+  async function press(button) {
+    const action = button.dataset.action;
+    const target = action === "launch" ? button.dataset.app : button.dataset.key;
+    try {
+      const resp = await fetch("/api/" + action + "/" + encodeURIComponent(target), { method: "POST" });
+      const data = await resp.json();
+      flash(button, data.ok);
+    } catch (e) {
+      flash(button, false);
+    }
+  }
+
+  function flash(button, success) {
+    button.classList.remove("bad", "ok");
+    button.classList.add(success ? "ok" : "bad");
+    setTimeout(() => button.classList.remove("ok", "bad"), FLASH_MS);
+  }
+
+  // Click / tap handling (repeat buttons are handled by pointerdown below,
+  // so they must not also fire on click or every tap would send twice)
+  document.querySelectorAll("button:not([data-repeat])").forEach(b => {
+    b.addEventListener("click", () => press(b));
+  });
+
+  // Long-press repeat (~150ms) on buttons marked data-repeat
+  document.querySelectorAll("button[data-repeat]").forEach(b => {
+    let timer = null;
+    const stop = () => {
+      if (timer) { clearInterval(timer); timer = null; }
+      b.classList.remove("active");
+    };
+    b.addEventListener("contextmenu", e => e.preventDefault()); // no long-press menu on phones
+    b.addEventListener("pointerdown", () => {
+      stop();
+      b.classList.add("active");
+      press(b);
+      timer = setInterval(() => press(b), REPEAT_MS);
+    });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(ev =>
+      b.addEventListener(ev, stop));
+  });
+
+  // Keyboard shortcuts (desktop)
+  const KEYMAP = {
+    ArrowUp: ["keypress", "Up"],
+    ArrowDown: ["keypress", "Down"],
+    ArrowLeft: ["keypress", "Left"],
+    ArrowRight: ["keypress", "Right"],
+    Enter: ["keypress", "Select"],
+    Backspace: ["keypress", "Back"],
+    KeyH: ["keypress", "Home"],
+    KeyM: ["keypress", "VolumeMute"],
+    Equal: ["keypress", "VolumeUp"],        // the =/+ key
+    NumpadAdd: ["keypress", "VolumeUp"],
+    Minus: ["keypress", "VolumeDown"],
+    NumpadSubtract: ["keypress", "VolumeDown"],
+    KeyY: ["launch", "837"],
+    KeyN: ["launch", "12"],
+    KeyP: ["launch", "13"],
+  };
+
+  document.addEventListener("keydown", e => {
+    // Leave browser shortcuts (Cmd+P, Ctrl+R, ...) alone
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const entry = KEYMAP[e.code];
+    if (!entry) return;
+    e.preventDefault();
+    // Every shortcut maps to an on-screen button; press it so it flashes too
+    const button = Array.from(document.querySelectorAll("button"))
+      .find(b => b.dataset.action === entry[0] &&
+                 (b.dataset.key === entry[1] || b.dataset.app === entry[1]));
+    if (!button) return;
+    // Holding a key auto-repeats; only allow that for repeatable buttons
+    if (e.repeat && !button.hasAttribute("data-repeat")) return;
+    press(button);
+  });
+
+  // Device check via proxy
+  fetch("/api/device-info")
+    .then(r => r.json())
+    .then(d => {
+      document.getElementById("status").textContent =
+        d.ok ? "Connected to Roku" : "Roku unreachable (" + d.error + ")";
+    })
+    .catch(() => {
+      document.getElementById("status").textContent = "Roku unreachable";
+    });
+</script>
+
+</body>
+</html>
